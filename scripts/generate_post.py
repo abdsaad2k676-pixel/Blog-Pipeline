@@ -14,16 +14,22 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import colorsys
+import io
 import json
 import os
+import random
 import re
 import sys
+import textwrap
 import time
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import List, Optional
+from xml.sax.saxutils import escape
+import zlib
 
 import yaml
 from pydantic import BaseModel
@@ -53,6 +59,8 @@ TOPICS_FILE = ROOT / env("TOPICS_FILE", "data/topics.json")
 FOCUS_FILE = ROOT / env("FOCUS_FILE", "data/focus_areas.json")
 TOPIC_MODE = env("TOPIC_MODE", "auto").lower()  # auto = Google Search, then free feeds, then queue | feeds | queue
 GENERATE_IMAGE = env("GENERATE_IMAGE", "true").lower() == "true"
+IMAGE_RETRIES = int(env("IMAGE_RETRIES", "5"))   # tries with the free image service before drawing a cover
+IMAGE_TIMEOUT = int(env("IMAGE_TIMEOUT", "30"))  # seconds to wait per try
 PUBLISH_AS_DRAFT = env("PUBLISH_AS_DRAFT", "true").lower() == "true"
 MIN_WORDS = int(env("MIN_WORDS", "600"))
 TARGET_WORDS = int(env("TARGET_WORDS", "1000"))
@@ -467,29 +475,159 @@ def generate_post(client, topic: str, existing: list[dict], area: Optional[str] 
 
 
 # --------------------------------------------------------------------------- #
-# Image (optional, never fatal)
+# Images: free image service with retries, then a cover drawn right here (never fatal)
 # --------------------------------------------------------------------------- #
-def download_image(prompt: str, dest: Path) -> bool:
-    full_prompt = f"{prompt}, vibrant colorful gradient, modern flat illustration, no text"
-    url = (
-        "https://image.pollinations.ai/prompt/"
-        + urllib.parse.quote(full_prompt)
-        + "?width=1200&height=630&nologo=true"
-    )
-    request = urllib.request.Request(url, headers={"User-Agent": "blog-pipeline/1.0"})
+def detect_image_type(data: bytes) -> str:
+    if data[:3] == b"\xff\xd8\xff":
+        return ".jpg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return ".png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return ""
+
+
+def shrink_image(data: bytes) -> Optional[bytes]:
+    """Re-save as a smaller JPEG (max 1200 px wide) so pages load fast. Skipped if Pillow is missing."""
     try:
-        with urllib.request.urlopen(request, timeout=25) as response:
-            data = response.read()
-            content_type = response.headers.get("Content-Type", "")
-        if not content_type.startswith("image/") or len(data) < 10_000:
-            log("  Image service returned something that is not a valid image; skipping image.")
-            return False
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(data)
-        return True
+        from PIL import Image
+    except ImportError:
+        return None
+    try:
+        image = Image.open(io.BytesIO(data)).convert("RGB")
+        if image.width > 1200:
+            resample = getattr(Image, "Resampling", Image).LANCZOS
+            image = image.resize((1200, round(image.height * 1200 / image.width)), resample)
+        out = io.BytesIO()
+        image.save(out, format="JPEG", quality=80, optimize=True, progressive=True)
+        return out.getvalue()
     except Exception as exc:
-        log(f"  Image download failed ({str(exc)[:150]}); continuing without image.")
-        return False
+        log(f"  Could not shrink the image ({str(exc)[:100]}); keeping the original.")
+        return None
+
+
+def download_image(prompt: str, folder: Path, slug: str) -> Optional[str]:
+    """Try the free image service several times. Returns the saved file name, or None if every try failed."""
+    for attempt in range(1, IMAGE_RETRIES + 1):
+        full_prompt = f"{prompt}, vibrant colorful gradient, modern flat illustration, no text"
+        url = (
+            "https://image.pollinations.ai/prompt/"
+            + urllib.parse.quote(full_prompt)
+            + f"?width=1200&height=630&nologo=true&seed={random.randint(1, 999999)}"
+        )
+        request = urllib.request.Request(url, headers={"User-Agent": "blog-pipeline/1.0"})
+        try:
+            with urllib.request.urlopen(request, timeout=IMAGE_TIMEOUT) as response:
+                data = response.read()
+            extension = detect_image_type(data)
+            if not extension or len(data) < 10_000:
+                raise ValueError("response is not a valid image")
+            small = shrink_image(data)
+            if small:
+                data, extension = small, ".jpg"
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / f"{slug}{extension}").write_bytes(data)
+            log(f"  Image ready on attempt {attempt} ({len(data) // 1024} KB).")
+            return f"{slug}{extension}"
+        except Exception as exc:
+            log(f"  Image attempt {attempt}/{IMAGE_RETRIES} failed ({str(exc)[:100]}).")
+            if attempt < IMAGE_RETRIES:
+                time.sleep(5 * attempt)
+    return None
+
+
+def hsl_hex(hue: float, saturation: float, lightness: float) -> str:
+    r, g, b = colorsys.hls_to_rgb((hue % 360) / 360, lightness, saturation)
+    return "#{:02x}{:02x}{:02x}".format(int(r * 255), int(g * 255), int(b * 255))
+
+
+def make_cover_svg(title: str, tags: list[str], folder: Path, slug: str) -> Optional[str]:
+    """Draw a colorful cover as an SVG file. Pure Python: no service, no packages, works on any machine."""
+    try:
+        seed = zlib.crc32(title.encode("utf-8"))
+        rnd = random.Random(seed)
+        hue = seed % 360
+        c1, c2, c3 = hsl_hex(hue, 0.72, 0.38), hsl_hex(hue + 55, 0.78, 0.50), hsl_hex(hue + 130, 0.80, 0.60)
+
+        wrapped = textwrap.wrap(title, width=24)
+        lines = wrapped[:4]
+        if len(wrapped) > 4:
+            lines[-1] = lines[-1].rstrip(".,;:") + "..."
+        size = 64 if len(lines) <= 3 else 54
+        line_height = round(size * 1.2)
+        y0 = round((630 - line_height * len(lines)) / 2 + size * 0.85)
+
+        circles = ""
+        for _ in range(7):
+            circles += '<circle cx="{}" cy="{}" r="{}" fill="{}" fill-opacity="{:.2f}"/>'.format(
+                rnd.randint(0, 1200), rnd.randint(0, 630), rnd.randint(70, 230),
+                rnd.choice([c2, c3, "#ffffff"]), rnd.uniform(0.10, 0.24))
+
+        texts = "".join(
+            f'<text x="80" y="{y0 + i * line_height}" font-family="Helvetica, Arial, sans-serif" '
+            f'font-size="{size}" font-weight="700" fill="#ffffff">{escape(line)}</text>'
+            for i, line in enumerate(lines)
+        )
+
+        pill = ""
+        if tags:
+            label = tags[0].replace("-", " ").upper()[:24]
+            width = 36 + 14 * len(label)
+            pill = (
+                f'<rect x="80" y="64" rx="19" ry="19" width="{width}" height="38" fill="#ffffff" fill-opacity="0.22"/>'
+                f'<text x="98" y="90" font-family="Helvetica, Arial, sans-serif" font-size="20" '
+                f'font-weight="700" letter-spacing="2" fill="#ffffff">{escape(label)}</text>'
+            )
+
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{c1}"/><stop offset="1" stop-color="{c2}"/></linearGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000000" stop-opacity="0.30"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></linearGradient>
+<pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#ffffff" fill-opacity="0.2"/></pattern>
+</defs>
+<rect width="1200" height="630" fill="url(#bg)"/>
+{circles}
+<rect width="1200" height="630" fill="url(#dots)"/>
+<rect width="1200" height="630" fill="url(#shade)"/>
+{pill}
+{texts}
+</svg>
+"""
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{slug}.svg").write_text(svg, encoding="utf-8")
+        return f"{slug}.svg"
+    except Exception as exc:
+        log(f"  Could not draw a cover ({str(exc)[:100]}).")
+        return None
+
+
+def backfill_covers() -> int:
+    """Draw covers for existing posts that have none. Needs no API key and no internet."""
+    count = 0
+    for path in sorted(POSTS_DIR.glob("*.md")):
+        match = re.match(r"^---[ \t]*\n(.*?)\n---[ \t]*\n(.*)$", path.read_text(encoding="utf-8"), re.S)
+        if not match:
+            continue
+        try:
+            meta = yaml.safe_load(match.group(1)) or {}
+        except yaml.YAMLError:
+            continue
+        cover = meta.get("cover")
+        if meta.get("image") or (isinstance(cover, dict) and cover.get("image")):
+            continue
+        title = str(meta.get("title", path.stem))
+        tags = [str(t) for t in meta["tags"]] if isinstance(meta.get("tags"), list) else []
+        name = make_cover_svg(title, tags, IMAGES_DIR, path.stem)
+        if not name:
+            continue
+        url = f"{IMAGE_URL_PREFIX}/{name}"
+        meta["image"] = url
+        meta["cover"] = {"image": url, "alt": title, "relative": False}
+        frontmatter = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True, width=1000)
+        path.write_text(f"---\n{frontmatter}---\n{match.group(2)}", encoding="utf-8")
+        count += 1
+        log(f"  Cover added: {path.name}")
+    return count
 
 
 # --------------------------------------------------------------------------- #
@@ -531,7 +669,13 @@ def main() -> int:
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true", help="print the post, write nothing")
+    parser.add_argument("--backfill-covers", action="store_true", help="draw covers for existing posts that have none")
     args = parser.parse_args()
+
+    if args.backfill_covers:
+        POSTS_DIR.mkdir(parents=True, exist_ok=True)
+        log(f"Done: {backfill_covers()} cover(s) added.")
+        return 0
 
     api_key = env("GEMINI_API_KEY")
     if not api_key:
@@ -584,9 +728,16 @@ def main() -> int:
 
     # ---- optional image --------------------------------------------------- #
     image_url = None
-    if GENERATE_IMAGE and not args.dry_run:
-        if download_image(post["image_prompt"], IMAGES_DIR / f"{slug}.jpg"):
-            image_url = f"{IMAGE_URL_PREFIX}/{slug}.jpg"
+    if not args.dry_run:
+        image_name = None
+        if GENERATE_IMAGE:
+            log("Fetching a cover image...")
+            image_name = download_image(post["image_prompt"], IMAGES_DIR, slug)
+        if not image_name:
+            log("  Drawing a colorful cover instead.")
+            image_name = make_cover_svg(post["title"], post["tags"], IMAGES_DIR, slug)
+        if image_name:
+            image_url = f"{IMAGE_URL_PREFIX}/{image_name}"
 
     markdown = render_markdown(post, image_url, area)
 
