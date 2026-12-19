@@ -601,8 +601,31 @@ def make_cover_svg(title: str, tags: list[str], folder: Path, slug: str) -> Opti
         return None
 
 
+def local_image_problem(url: str) -> Optional[str]:
+    """If the image is a local file that is missing or broken, return why; otherwise None."""
+    prefix = IMAGE_URL_PREFIX.rstrip("/") + "/"
+    if not url.startswith(prefix):
+        return None  # external or unknown location: leave it alone
+    path = IMAGES_DIR / url[len(prefix):]
+    if not path.is_file():
+        return "file is missing"
+    data = path.read_bytes()
+    if path.suffix.lower() == ".svg":
+        return None if b"<svg" in data[:4000] else "not a valid SVG"
+    if not detect_image_type(data):
+        return "not a valid image file"
+    try:
+        from PIL import Image
+        Image.open(io.BytesIO(data)).load()  # full decode catches truncated or damaged files
+    except ImportError:
+        pass
+    except Exception:
+        return "image is damaged"
+    return None
+
+
 def backfill_covers() -> int:
-    """Draw covers for existing posts that have none. Needs no API key and no internet."""
+    """Draw covers for posts that have none or whose image file is missing/broken. No API key, no internet."""
     count = 0
     for path in sorted(POSTS_DIR.glob("*.md")):
         match = re.match(r"^---[ \t]*\n(.*?)\n---[ \t]*\n(.*)$", path.read_text(encoding="utf-8"), re.S)
@@ -613,8 +636,16 @@ def backfill_covers() -> int:
         except yaml.YAMLError:
             continue
         cover = meta.get("cover")
-        if meta.get("image") or (isinstance(cover, dict) and cover.get("image")):
-            continue
+        current = str(meta.get("image") or (cover.get("image") if isinstance(cover, dict) else "") or "")
+        if current:
+            problem = local_image_problem(current)
+            if not problem:
+                continue
+            log(f"  {path.name}: image {current} is broken ({problem}); replacing it.")
+            prefix = IMAGE_URL_PREFIX.rstrip("/") + "/"
+            bad_file = (IMAGES_DIR / current[len(prefix):]).resolve()
+            if bad_file.is_file() and bad_file.parent == IMAGES_DIR.resolve():
+                bad_file.unlink()
         title = str(meta.get("title", path.stem))
         tags = [str(t) for t in meta["tags"]] if isinstance(meta.get("tags"), list) else []
         name = make_cover_svg(title, tags, IMAGES_DIR, path.stem)
@@ -669,7 +700,7 @@ def main() -> int:
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true", help="print the post, write nothing")
-    parser.add_argument("--backfill-covers", action="store_true", help="draw covers for existing posts that have none")
+    parser.add_argument("--backfill-covers", action="store_true", help="draw covers for posts with no image or a broken image")
     args = parser.parse_args()
 
     if args.backfill_covers:
