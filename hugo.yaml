@@ -1,0 +1,48 @@
+# Hugo + PaperMod config. The workflow overrides baseURL at build time,
+# so you do not need to edit it for GitHub Pages.
+baseURL: "http://localhost:1313/"
+languageCode: "en-us"
+title: "My Tech Blog"
+theme: "PaperMod"
+
+pagination:
+  pagerSize: 10
+
+enableRobotsTXT: true
+buildDrafts: false     # drafts only show locally with: hugo server -D
+buildFuture: true      # avoids "post dated tomorrow" problems across time zones
+
+outputs:
+  home:
+    - HTML
+    - RSS
+    - JSON
+
+taxonomies:
+  tag: tags
+
+params:
+  env: production
+  description: "Practical tutorials on software development, DevOps and AI tools."
+  author: "Your Name"
+  mainSections: ["posts"]
+  defaultTheme: auto
+  ShowReadingTime: true
+  ShowPostNavLinks: true
+  ShowBreadCrumbs: true
+  ShowCodeCopyButtons: true
+  ShowToc: true
+  homeInfoParams:
+    Title: "Welcome"
+    Content: "Practical, no-hype tutorials for developers. New posts every week."
+
+menu:
+  main:
+    - identifier: posts
+      name: Posts
+      url: /posts/
+      weight: 10
+    - identifier: tags
+      name: Tags
+      url: /tags/
+      weight: 20

@@ -1,0 +1,94 @@
+name: Publish post and deploy site
+
+on:
+  schedule:
+    - cron: "0 9 * * 1,3,5"   # Mon / Wed / Fri at 09:00 UTC (GitHub cron is always UTC)
+  workflow_dispatch:           # "Run workflow" button in the Actions tab
+    inputs:
+      topic:
+        description: "Optional: write about this topic instead of the automatic one"
+        required: false
+        type: string
+  push:
+    branches: [main]           # redeploys when you edit the site yourself (no new post is generated)
+
+permissions:
+  contents: write              # push the generated post back to the repo
+  pages: write                 # deploy to GitHub Pages
+  id-token: write              # required by actions/deploy-pages
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repo (with theme)
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate post
+        if: github.event_name != 'push'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: "gemini-3.5-flash-lite"
+          TOPIC_OVERRIDE: ${{ inputs.topic }}   # passed via env, never pasted into the shell command
+          PUBLISH_AS_DRAFT: "false"             # "true" = posts are saved but NOT shown on the live site
+          GENERATE_IMAGE: "true"
+        run: python scripts/generate_post.py
+
+      - name: Commit new post
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add content static data
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+          else
+            git commit -m "chore: add AI-generated blog post"
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+
+      - name: Set up Hugo
+        uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: "latest"
+          extended: true
+
+      - name: Set up Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Build site
+        run: hugo --gc --minify --baseURL "${{ steps.pages.outputs.base_url }}/"
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

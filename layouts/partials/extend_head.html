@@ -1,0 +1,7 @@
+{{- /* Faint per-post background: a hue derived from the post (free, no API) plus the post's own cover image, blurred. */ -}}
+{{- if .IsPage }}
+{{- $h := mod (add (mul (len .Title) 37) .WordCount) 360 }}
+<style>
+  body { --bg-h: {{ $h }};{{ with .Params.image }} --bg-img: url("{{ . | absURL | safeCSS }}");{{ end }} }
+</style>
+{{- end }}
