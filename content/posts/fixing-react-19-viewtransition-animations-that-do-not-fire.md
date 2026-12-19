@@ -11,9 +11,9 @@ draft: false
 ai_generated: true
 focus_area: 'Web development: frontend frameworks, performance and tooling'
 generated_at: '2026-12-19T18:06:11+00:00'
-image: /images/posts/fixing-react-19-viewtransition-animations-that-do-not-fire.jpg
+image: images/posts/fixing-react-19-viewtransition-animations-that-do-not-fire.jpg
 cover:
-  image: /images/posts/fixing-react-19-viewtransition-animations-that-do-not-fire.jpg
+  image: images/posts/fixing-react-19-viewtransition-animations-that-do-not-fire.jpg
   alt: Fixing React 19 ViewTransition Animations That Do Not Fire
   relative: false
 ---

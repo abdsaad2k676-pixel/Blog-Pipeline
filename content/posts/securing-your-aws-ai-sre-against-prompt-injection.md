@@ -11,9 +11,9 @@ draft: false
 ai_generated: true
 focus_area: Cybersecurity and safe coding practices
 generated_at: '2026-12-19T18:50:06+00:00'
-image: /images/posts/securing-your-aws-ai-sre-against-prompt-injection.jpg
+image: images/posts/securing-your-aws-ai-sre-against-prompt-injection.jpg
 cover:
-  image: /images/posts/securing-your-aws-ai-sre-against-prompt-injection.jpg
+  image: images/posts/securing-your-aws-ai-sre-against-prompt-injection.jpg
   alt: Securing Your AWS AI SRE Against Prompt Injection
   relative: false
 ---

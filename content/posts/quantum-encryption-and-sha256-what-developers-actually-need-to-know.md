@@ -10,9 +10,9 @@ tags:
 draft: false
 ai_generated: true
 generated_at: '2026-12-19T18:28:12+00:00'
-image: /images/posts/quantum-encryption-and-sha256-what-developers-actually-need-to-know.jpg
+image: images/posts/quantum-encryption-and-sha256-what-developers-actually-need-to-know.jpg
 cover:
-  image: /images/posts/quantum-encryption-and-sha256-what-developers-actually-need-to-know.jpg
+  image: images/posts/quantum-encryption-and-sha256-what-developers-actually-need-to-know.jpg
   alt: 'Quantum Encryption and SHA256: What Developers Actually Need to Know'
   relative: false
 ---

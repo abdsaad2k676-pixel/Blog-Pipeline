@@ -11,9 +11,9 @@ draft: false
 ai_generated: true
 focus_area: Python and automation for everyday developers
 generated_at: '2026-12-19T18:16:36+00:00'
-image: /images/posts/cutting-ai-coding-costs-with-google-s-open-source-token-reducer.jpg
+image: images/posts/cutting-ai-coding-costs-with-google-s-open-source-token-reducer.jpg
 cover:
-  image: /images/posts/cutting-ai-coding-costs-with-google-s-open-source-token-reducer.jpg
+  image: images/posts/cutting-ai-coding-costs-with-google-s-open-source-token-reducer.jpg
   alt: Cutting AI Coding Costs With Google's Open-Source Token Reducer
   relative: false
 ---
