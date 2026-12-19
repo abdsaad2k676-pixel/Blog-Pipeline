@@ -9,9 +9,9 @@ tags:
 - development
 draft: false
 ai_generated: true
-image: /images/posts/getting-started-with-retrieval-augmented-generation-rag-in-python.jpg
+image: images/posts/getting-started-with-retrieval-augmented-generation-rag-in-python.jpg
 cover:
-  image: /images/posts/getting-started-with-retrieval-augmented-generation-rag-in-python.jpg
+  image: images/posts/getting-started-with-retrieval-augmented-generation-rag-in-python.jpg
   alt: Getting Started with Retrieval-Augmented Generation (RAG) in Python
   relative: false
 ---

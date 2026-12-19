@@ -11,9 +11,9 @@ draft: false
 ai_generated: true
 focus_area: AI tools, coding assistants and LLM apps for developers
 generated_at: '2026-12-15T22:16:08+00:00'
-image: /images/posts/10-git-habits-that-make-team-collaboration-easier.jpg
+image: images/posts/10-git-habits-that-make-team-collaboration-easier.jpg
 cover:
-  image: /images/posts/10-git-habits-that-make-team-collaboration-easier.jpg
+  image: images/posts/10-git-habits-that-make-team-collaboration-easier.jpg
   alt: 10 Git Habits That Make Team Collaboration Easier
   relative: false
 ---

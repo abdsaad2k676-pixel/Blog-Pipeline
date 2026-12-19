@@ -9,9 +9,9 @@ tags:
 - automation
 draft: true
 ai_generated: true
-image: /images/posts/how-to-set-up-a-ci-cd-pipeline-with-github-actions-a-beginner-s-guide.jpg
+image: images/posts/how-to-set-up-a-ci-cd-pipeline-with-github-actions-a-beginner-s-guide.jpg
 cover:
-  image: /images/posts/how-to-set-up-a-ci-cd-pipeline-with-github-actions-a-beginner-s-guide.jpg
+  image: images/posts/how-to-set-up-a-ci-cd-pipeline-with-github-actions-a-beginner-s-guide.jpg
   alt: 'How to Set Up a CI/CD Pipeline with GitHub Actions: A Beginner''s Guide'
   relative: false
 ---

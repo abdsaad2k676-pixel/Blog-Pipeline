@@ -1,6 +1,6 @@
 # Hugo + PaperMod config. The workflow overrides baseURL at build time,
 # so you do not need to edit it for GitHub Pages.
-baseURL: "http://localhost:1313/"
+baseURL: "https://abdsaad2k676-pixel.github.io/Blog-Pipeline/"
 languageCode: "en-us"
 title: "My Tech Blog"
 theme: "PaperMod"

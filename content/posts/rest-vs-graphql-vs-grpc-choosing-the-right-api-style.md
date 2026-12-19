@@ -11,9 +11,9 @@ draft: false
 ai_generated: true
 focus_area: DevOps, CI/CD, containers and cloud platforms
 generated_at: '2026-12-15T22:23:10+00:00'
-image: /images/posts/rest-vs-graphql-vs-grpc-choosing-the-right-api-style.jpg
+image: images/posts/rest-vs-graphql-vs-grpc-choosing-the-right-api-style.jpg
 cover:
-  image: /images/posts/rest-vs-graphql-vs-grpc-choosing-the-right-api-style.jpg
+  image: images/posts/rest-vs-graphql-vs-grpc-choosing-the-right-api-style.jpg
   alt: 'REST vs GraphQL vs gRPC: Choosing the Right API Style'
   relative: false
 ---

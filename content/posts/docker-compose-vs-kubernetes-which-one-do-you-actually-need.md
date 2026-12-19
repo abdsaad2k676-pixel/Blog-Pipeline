@@ -9,9 +9,9 @@ tags:
 - containers
 draft: false
 ai_generated: true
-image: /images/posts/docker-compose-vs-kubernetes-which-one-do-you-actually-need.jpg
+image: images/posts/docker-compose-vs-kubernetes-which-one-do-you-actually-need.jpg
 cover:
-  image: /images/posts/docker-compose-vs-kubernetes-which-one-do-you-actually-need.jpg
+  image: images/posts/docker-compose-vs-kubernetes-which-one-do-you-actually-need.jpg
   alt: 'Docker Compose vs Kubernetes: Which One Do You Actually Need?'
   relative: false
 ---
